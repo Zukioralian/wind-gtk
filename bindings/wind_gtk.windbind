@@ -1,0 +1,63 @@
+header <wind_gtk.h>
+link "wind_gtk"
+
+func wg_init() -> void = wg_init
+func wg_pump() -> int = wg_pump
+func wg_ev_arg() -> int = wg_ev_arg
+func wg_ev_arg2() -> int = wg_ev_arg2
+func wg_quit() -> void = wg_quit
+
+func wg_window(str.title borrow_cstr, int.w, int.h) -> int = wg_window
+func wg_window_title(int.win_id, str.title borrow_cstr) -> void = wg_window_title
+func wg_window_fullscreen(int.win_id, int.enable) -> void = wg_window_fullscreen
+func wg_show_all(int.widget_id) -> void = wg_show_all
+func wg_show(int.widget_id) -> void = wg_show
+func wg_hide(int.widget_id) -> void = wg_hide
+
+func wg_box(int.horizontal, int.spacing) -> int = wg_box
+func wg_overlay() -> int = wg_overlay
+func wg_scrolled() -> int = wg_scrolled
+func wg_notebook() -> int = wg_notebook
+func wg_notebook_add(int.nb_id, int.child_id, str.title borrow_cstr) -> void = wg_notebook_add
+func wg_separator(int.horizontal) -> int = wg_separator
+func wg_set_child(int.parent_id, int.child_id) -> void = wg_set_child
+func wg_box_pack(int.box_id, int.child_id, int.expand, int.fill, int.padding) -> void = wg_box_pack
+func wg_overlay_add(int.overlay_id, int.child_id, int.pass_through) -> void = wg_overlay_add
+func wg_set_align(int.widget_id, int.halign, int.valign) -> void = wg_set_align
+func wg_set_margin(int.widget_id, int.top, int.bottom, int.start, int.right) -> void = wg_set_margin
+func wg_set_size(int.widget_id, int.w, int.h) -> void = wg_set_size
+
+func wg_label(str.text borrow_cstr) -> int = wg_label
+func wg_label_set(int.label_id, str.text borrow_cstr) -> void = wg_label_set
+func wg_button(str.label borrow_cstr) -> int = wg_button
+func wg_icon_button(str.icon_name borrow_cstr) -> int = wg_icon_button
+func wg_entry(str.placeholder borrow_cstr) -> int = wg_entry
+func wg_entry_get(int.entry_id) -> str = wg_entry_get copy_cstr
+func wg_entry_set(int.entry_id, str.text borrow_cstr) -> void = wg_entry_set
+func wg_check(str.label borrow_cstr, int.active) -> int = wg_check
+func wg_check_get(int.check_id) -> int = wg_check_get
+func wg_switch(int.active) -> int = wg_switch
+func wg_switch_get(int.sw_id) -> int = wg_switch_get
+func wg_textview() -> int = wg_textview
+func wg_textview_set(int.tv_id, str.text borrow_cstr) -> void = wg_textview_set
+func wg_textview_get(int.tv_id) -> str = wg_textview_get copy_cstr
+func wg_slider(int.min_val, int.max_val, int.step) -> int = wg_slider
+func wg_slider_set(int.slider_id, int.val) -> void = wg_slider_set
+func wg_progress() -> int = wg_progress
+func wg_progress_set(int.prog_id, frac.f) -> void = wg_progress_set
+func wg_combo() -> int = wg_combo
+func wg_combo_add(int.combo_id, str.text borrow_cstr) -> void = wg_combo_add
+func wg_combo_get(int.combo_id) -> int = wg_combo_get
+func wg_spin(int.min_val, int.max_val, int.step) -> int = wg_spin
+func wg_spin_get(int.spin_id) -> int = wg_spin_get
+func wg_spin_set(int.spin_id, int.val) -> void = wg_spin_set
+func wg_set_sensitive(int.widget_id, int.sensitive) -> void = wg_set_sensitive
+
+func wg_set_name(int.widget_id, str.name borrow_cstr) -> void = wg_set_name
+func wg_css(str.css_text borrow_cstr) -> void = wg_css
+
+func wg_open_file_dialog(int.parent_win_id, str.title borrow_cstr) -> int = wg_open_file_dialog
+func wg_save_file_dialog(int.parent_win_id, str.title borrow_cstr) -> int = wg_save_file_dialog
+func wg_msg_dialog(int.parent_win_id, str.title borrow_cstr, str.body borrow_cstr) -> void = wg_msg_dialog
+func wg_clipboard_set(str.text borrow_cstr) -> void = wg_clipboard_set
+func wg_selected_file() -> str = wg_selected_file copy_cstr
