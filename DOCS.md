@@ -24,6 +24,8 @@ use gtk
 - `wg_overlay() -> int`, `wg_overlay_add(overlay_id, child_id, pass_through)` - наложение.
 - `wg_scrolled() -> int` - прокручиваемый контейнер.
 - `wg_notebook() -> int`, `wg_notebook_add(nb_id, child_id, title)` - вкладки.
+- `wg_frame(title) -> int` - рамка с заголовком.
+- `wg_expander(title) -> int` - сворачиваемый блок.
 - `wg_separator(horizontal) -> int` - разделитель.
 - `wg_set_child(parent_id, child_id)`, `wg_box_pack(box_id, child_id, expand, fill, padding)`.
 - `wg_set_align(id, halign, valign)`, `wg_set_margin(id, top, bottom, start, right)`, `wg_set_size(id, w, h)`.
@@ -37,10 +39,11 @@ use gtk
 - `wg_switch(active) -> int`, `wg_switch_get(id) -> int`.
 - `wg_slider(min, max, step) -> int`, `wg_slider_set(id, val)`.
 - `wg_progress() -> int`, `wg_progress_set(id, frac)`.
+- `wg_spinner() -> int`, `wg_spinner_start(id)`, `wg_spinner_stop(id)` - индикатор загрузки.
 - `wg_spin(min, max, step) -> int`, `wg_spin_get(id) -> int`, `wg_spin_set(id, val)`.
 - `wg_combo() -> int`, `wg_combo_add(id, text)`, `wg_combo_get(id) -> int`.
 - `wg_textview() -> int`, `wg_textview_set(id, text)`, `wg_textview_get(id) -> str`.
-- `wg_set_sensitive(id, sensitive)`, `wg_set_name(id, name)`, `wg_css(css_text)`.
+- `wg_set_sensitive(id, sensitive)`, `wg_set_name(id, name)`, `wg_tooltip(id, text)`, `wg_css(css_text)`.
 
 ## Диалоги и буфер обмена
 

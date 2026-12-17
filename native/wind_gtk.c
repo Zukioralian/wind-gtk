@@ -329,6 +329,33 @@ void wg_progress_set(int prog_id, double frac) {
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(w), frac);
 }
 
+int wg_frame(const char *title) {
+    return reg_widget(gtk_frame_new(title && title[0] ? title : NULL));
+}
+
+int wg_expander(const char *title) {
+    return reg_widget(gtk_expander_new(title ? title : ""));
+}
+
+int wg_spinner(void) {
+    return reg_widget(gtk_spinner_new());
+}
+
+void wg_spinner_start(int id) {
+    GtkWidget *w = get_w(id);
+    if (w && GTK_IS_SPINNER(w)) gtk_spinner_start(GTK_SPINNER(w));
+}
+
+void wg_spinner_stop(int id) {
+    GtkWidget *w = get_w(id);
+    if (w && GTK_IS_SPINNER(w)) gtk_spinner_stop(GTK_SPINNER(w));
+}
+
+void wg_tooltip(int id, const char *text) {
+    GtkWidget *w = get_w(id);
+    if (w) gtk_widget_set_tooltip_text(w, text ? text : "");
+}
+
 int wg_combo(void) {
     GtkWidget *c = gtk_combo_box_text_new();
     int id = reg_widget(c);

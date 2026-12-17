@@ -81,4 +81,11 @@ void        wg_msg_dialog(int parent_win_id, const char *title, const char *body
 void        wg_clipboard_set(const char *text);
 const char *wg_selected_file(void);
 
+int         wg_frame(const char *title);
+int         wg_expander(const char *title);
+int         wg_spinner(void);
+void        wg_spinner_start(int id);
+void        wg_spinner_stop(int id);
+void        wg_tooltip(int id, const char *text);
+
 #endif
