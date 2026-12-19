@@ -15,9 +15,9 @@ make
 
 ## Что внутри
 
-- `native/wind_gtk.h`, `native/wind_gtk.c` - окна, контейнеры (`box`, `overlay`, `scrolled`, `notebook`), виджеты (`label`, `button`, `entry`, `check`, `switch`, `slider`, `progress`, `spin`, `combo`, `textview`), CSS, диалоги файлов и сообщений.
+- `native/wind_gtk.h`, `native/wind_gtk.c` - окна, контейнеры (`box`, `overlay`, `scrolled`, `notebook`), виджеты (`label`, `button`, `entry`, `check`, `switch`, `slider`, `progress`, `spin`, `combo`, `textview`, `listbox`, `treeview`), картинки, меню и контекстные меню, буфер обмена, CSS, диалоги файлов и сообщений.
 - `bindings/wind_gtk.windbind` - привязки для `c.import <wind_gtk>`.
-- `gtk.wnd` - константы событий и выравнивания.
+- `gtk.wnd` - константы событий, выравнивания и размеров иконок.
 
 Подробное описание функций: [DOCS.md](DOCS.md).
 

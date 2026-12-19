@@ -16,6 +16,18 @@ static int g_a0 = 0, g_a1 = 0;
 static char *g_selected = NULL;
 static gboolean g_updating_slider = FALSE;
 
+/* List stores live in their own id space (not GtkWidgets). */
+static GtkListStore *g_stores[MAX_WIDGETS];
+static int g_nstores = 1; /* 0 = invalid */
+
+/* Original pixbufs for images, keyed by widget id; values owned by the table. */
+static GHashTable *g_orig_pixbufs = NULL;
+/* GtkMenuItem for each menu created by wg_menu()/wg_menu_submenu(), keyed by menu widget id. */
+static GHashTable *g_menu_items = NULL;
+static char *g_clipboard_text = NULL;
+
+typedef struct { int id, user_data; } WgMenuData;
+
 static void push_ev(int code, int a0, int a1) {
     if ((g_evt + 1) % EV_CAP == g_evh) return;
     g_evq[g_evt].code = code;
@@ -33,6 +45,38 @@ static int reg_widget(GtkWidget *w) {
 
 static GtkWidget *get_w(int id) {
     return (id > 0 && id < g_nwidgets) ? g_widgets[id] : NULL;
+}
+
+static int reg_store(GtkListStore *s) {
+    if (!s || g_nstores >= MAX_WIDGETS) return 0;
+    int id = g_nstores++;
+    g_stores[id] = s;
+    return id;
+}
+
+static GtkListStore *get_store(int id) {
+    return (id > 0 && id < g_nstores) ? g_stores[id] : NULL;
+}
+
+static void ensure_pixbuf_table(void) {
+    if (!g_orig_pixbufs)
+        g_orig_pixbufs = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, g_object_unref);
+}
+
+static void ensure_menu_table(void) {
+    if (!g_menu_items)
+        g_menu_items = g_hash_table_new(g_direct_hash, g_direct_equal);
+}
+
+static void on_menu_item_activate(GtkMenuItem *item, gpointer data) {
+    (void)item;
+    WgMenuData *md = data;
+    if (md) push_ev(WG_EV_MENU, md->id, md->user_data);
+}
+
+static void free_menu_data(gpointer data, GClosure *closure) {
+    (void)closure;
+    g_free(data);
 }
 
 static void on_destroy(GtkWidget *w, gpointer data) {
@@ -71,6 +115,37 @@ static void on_slider_changed(GtkRange *r, gpointer data) {
 
 static void on_combo_changed(GtkComboBox *c, gpointer data) {
     push_ev(WG_EV_COMBO, GPOINTER_TO_INT(data), gtk_combo_box_get_active(c));
+}
+
+static void on_row_selected(GtkListBox *box, GtkListBoxRow *row, gpointer data) {
+    (void)box;
+    int idx = row ? gtk_list_box_row_get_index(row) : -1;
+    push_ev(WG_EV_LIST, GPOINTER_TO_INT(data), idx);
+}
+
+static void on_tree_selection_changed(GtkTreeSelection *sel, gpointer data) {
+    int idx = -1;
+    GtkTreeModel *model = NULL;
+    GtkTreeIter iter;
+    if (gtk_tree_selection_get_selected(sel, &model, &iter)) {
+        GtkTreePath *path = gtk_tree_model_get_path(model, &iter);
+        if (path) {
+            const int *indices = gtk_tree_path_get_indices(path);
+            if (indices) idx = indices[0];
+            gtk_tree_path_free(path);
+        }
+    }
+    push_ev(WG_EV_LIST, GPOINTER_TO_INT(data), idx);
+}
+
+static gboolean on_context_menu(GtkWidget *w, GdkEventButton *ev, gpointer data) {
+    (void)w;
+    if (ev->type != GDK_BUTTON_PRESS || ev->button != 3) return FALSE;
+    GtkWidget *menu = get_w(GPOINTER_TO_INT(data));
+    if (!menu || !GTK_IS_MENU(menu)) return FALSE;
+    gtk_widget_show_all(menu);
+    gtk_menu_popup_at_pointer(GTK_MENU(menu), (GdkEvent *)ev);
+    return TRUE;
 }
 
 void wg_init(void) {
@@ -468,6 +543,294 @@ void wg_clipboard_set(const char *text) {
 
 const char *wg_selected_file(void) {
     return g_selected ? g_selected : "";
+}
+
+/* ---- ListBox ---- */
+
+int wg_listbox(void) {
+    GtkWidget *lb = gtk_list_box_new();
+    int id = reg_widget(lb);
+    if (id) g_signal_connect(lb, "row-selected", G_CALLBACK(on_row_selected), GINT_TO_POINTER(id));
+    return id;
+}
+
+void wg_listbox_add(int list_id, const char *text) {
+    GtkWidget *w = get_w(list_id);
+    if (!w || !GTK_IS_LIST_BOX(w) || !text) return;
+    gtk_list_box_insert(GTK_LIST_BOX(w), gtk_label_new(text), -1);
+}
+
+void wg_listbox_clear(int list_id) {
+    GtkWidget *w = get_w(list_id);
+    if (!w || !GTK_IS_LIST_BOX(w)) return;
+    GList *children = gtk_container_get_children(GTK_CONTAINER(w));
+    for (GList *it = children; it; it = it->next)
+        gtk_widget_destroy(GTK_WIDGET(it->data));
+    g_list_free(children);
+}
+
+int wg_listbox_selected(int list_id) {
+    GtkWidget *w = get_w(list_id);
+    if (!w || !GTK_IS_LIST_BOX(w)) return -1;
+    GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(w));
+    return row ? gtk_list_box_row_get_index(row) : -1;
+}
+
+void wg_listbox_select(int list_id, int index) {
+    GtkWidget *w = get_w(list_id);
+    if (!w || !GTK_IS_LIST_BOX(w)) return;
+    if (index < 0) {
+        gtk_list_box_unselect_all(GTK_LIST_BOX(w));
+        return;
+    }
+    GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(w), index);
+    if (row) gtk_list_box_select_row(GTK_LIST_BOX(w), row);
+}
+
+/* ---- TreeView + list store ---- */
+
+int wg_liststore(int columns) {
+    if (columns != 1 && columns != 2) return 0;
+    GtkListStore *s = gtk_list_store_new(columns, G_TYPE_STRING, G_TYPE_STRING);
+    return reg_store(s);
+}
+
+void wg_liststore_add(int store_id, const char *c1, const char *c2) {
+    GtkListStore *s = get_store(store_id);
+    if (!s) return;
+    int n = gtk_tree_model_get_n_columns(GTK_TREE_MODEL(s));
+    GtkTreeIter iter;
+    gtk_list_store_append(s, &iter);
+    if (n >= 1)
+        gtk_list_store_set(s, &iter, 0, c1 ? c1 : "", -1);
+    if (n >= 2)
+        gtk_list_store_set(s, &iter, 1, c2 ? c2 : "", -1);
+}
+
+void wg_liststore_clear(int store_id) {
+    GtkListStore *s = get_store(store_id);
+    if (s) gtk_list_store_clear(s);
+}
+
+static int tree_selected_index(GtkTreeSelection *sel) {
+    GtkTreeModel *model = NULL;
+    GtkTreeIter iter;
+    int idx = -1;
+    if (gtk_tree_selection_get_selected(sel, &model, &iter)) {
+        GtkTreePath *path = gtk_tree_model_get_path(model, &iter);
+        if (path) {
+            const int *indices = gtk_tree_path_get_indices(path);
+            if (indices) idx = indices[0];
+            gtk_tree_path_free(path);
+        }
+    }
+    return idx;
+}
+
+int wg_treeview(int store_id) {
+    GtkListStore *s = get_store(store_id);
+    if (!s) return 0;
+    GtkWidget *tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(s));
+    if (!tv) return 0;
+    int n = gtk_tree_model_get_n_columns(GTK_TREE_MODEL(s));
+    for (int i = 0; i < n; i++) {
+        GtkCellRenderer *r = gtk_cell_renderer_text_new();
+        GtkTreeViewColumn *col = gtk_tree_view_column_new();
+        gtk_tree_view_column_set_title(col, i == 0 ? "1" : "2");
+        gtk_tree_view_column_pack_start(col, r, TRUE);
+        gtk_tree_view_column_add_attribute(col, r, "text", i);
+        gtk_tree_view_append_column(GTK_TREE_VIEW(tv), col);
+    }
+    int id = reg_widget(tv);
+    if (id) {
+        GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(tv));
+        gtk_tree_selection_set_mode(sel, GTK_SELECTION_SINGLE);
+        g_signal_connect(sel, "changed", G_CALLBACK(on_tree_selection_changed), GINT_TO_POINTER(id));
+    }
+    return id;
+}
+
+int wg_treeview_selected(int tree_id) {
+    GtkWidget *w = get_w(tree_id);
+    if (!w || !GTK_IS_TREE_VIEW(w)) return -1;
+    return tree_selected_index(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)));
+}
+
+/* ---- Image ---- */
+
+static int register_pixbuf_image(GdkPixbuf *pb) {
+    if (!pb) return 0;
+    GtkWidget *img = gtk_image_new_from_pixbuf(pb);
+    int id = reg_widget(img);
+    if (id) {
+        ensure_pixbuf_table();
+        g_hash_table_insert(g_orig_pixbufs, GINT_TO_POINTER(id), pb);
+    } else {
+        g_object_unref(pb);
+    }
+    return id;
+}
+
+int wg_image_file(const char *path) {
+    if (!path) return 0;
+    GError *err = NULL;
+    GdkPixbuf *pb = gdk_pixbuf_new_from_file(path, &err);
+    if (!pb) {
+        if (err) {
+            g_warning("wind-gtk image error: %s", err->message);
+            g_error_free(err);
+        }
+        return 0;
+    }
+    return register_pixbuf_image(pb);
+}
+
+int wg_image_icon(const char *icon_name, int icon_size) {
+    if (!icon_name) return 0;
+    GtkIconSize sz = icon_size > 0 ? (GtkIconSize)icon_size : GTK_ICON_SIZE_BUTTON;
+    gint px = 16;
+    if (!gtk_icon_size_lookup(sz, &px, NULL)) px = 16;
+    GError *err = NULL;
+    GdkPixbuf *pb = gtk_icon_theme_load_icon(gtk_icon_theme_get_default(),
+                                             icon_name, px, GTK_ICON_LOOKUP_FORCE_SIZE, &err);
+    if (!pb) {
+        if (err) g_error_free(err);
+        return 0;
+    }
+    return register_pixbuf_image(pb);
+}
+
+void wg_image_scale(int image_id, int max_w, int max_h) {
+    GtkWidget *w = get_w(image_id);
+    if (!w || !GTK_IS_IMAGE(w) || max_w <= 0 || max_h <= 0) return;
+    ensure_pixbuf_table();
+    GdkPixbuf *orig = g_hash_table_lookup(g_orig_pixbufs, GINT_TO_POINTER(image_id));
+    if (!orig) orig = gtk_image_get_pixbuf(GTK_IMAGE(w));
+    if (!orig) return;
+    int pw = gdk_pixbuf_get_width(orig);
+    int ph = gdk_pixbuf_get_height(orig);
+    if (pw <= 0 || ph <= 0) return;
+    if (pw <= max_w && ph <= max_h) {
+        gtk_image_set_from_pixbuf(GTK_IMAGE(w), orig);
+        return;
+    }
+    double sx = (double)max_w / (double)pw;
+    double sy = (double)max_h / (double)ph;
+    double scale = sx < sy ? sx : sy;
+    int nw = (int)(pw * scale + 0.5);
+    int nh = (int)(ph * scale + 0.5);
+    if (nw < 1) nw = 1;
+    if (nh < 1) nh = 1;
+    GdkPixbuf *scaled = gdk_pixbuf_scale_simple(orig, nw, nh, GDK_INTERP_BILINEAR);
+    if (!scaled) return;
+    gtk_image_set_from_pixbuf(GTK_IMAGE(w), scaled);
+    g_object_unref(scaled);
+}
+
+/* ---- Clipboard ---- */
+
+const char *wg_clipboard_get(void) {
+    GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    gchar *text = gtk_clipboard_wait_for_text(cb);
+    g_free(g_clipboard_text);
+    g_clipboard_text = text;
+    return g_clipboard_text ? g_clipboard_text : "";
+}
+
+/* ---- Menus ---- */
+
+int wg_menubar(void) {
+    return reg_widget(gtk_menu_bar_new());
+}
+
+static int make_menu_with_item(const char *title, GtkWidget **out_item) {
+    GtkWidget *menu = gtk_menu_new();
+    GtkWidget *item = gtk_menu_item_new_with_label(title ? title : "");
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
+    int id = reg_widget(menu);
+    if (!id) {
+        gtk_widget_destroy(item);
+        return 0;
+    }
+    ensure_menu_table();
+    g_hash_table_insert(g_menu_items, GINT_TO_POINTER(id), item);
+    if (out_item) *out_item = item;
+    return id;
+}
+
+int wg_menu(const char *title) {
+    return make_menu_with_item(title, NULL);
+}
+
+int wg_menu_submenu(int menu_id, const char *title) {
+    GtkWidget *parent = get_w(menu_id);
+    if (!parent || !GTK_IS_MENU_SHELL(parent)) return 0;
+    GtkWidget *item = NULL;
+    int id = make_menu_with_item(title, &item);
+    if (!id) return 0;
+    gtk_menu_shell_append(GTK_MENU_SHELL(parent), item);
+    return id;
+}
+
+void wg_menubar_add(int menubar_id, int menu_id) {
+    GtkWidget *bar = get_w(menubar_id);
+    if (!bar || !GTK_IS_MENU_BAR(bar) || !g_menu_items) return;
+    gpointer key = GINT_TO_POINTER(menu_id);
+    GtkWidget *item = g_hash_table_lookup(g_menu_items, key);
+    if (!item) return;
+    g_hash_table_remove(g_menu_items, key);
+    gtk_menu_shell_append(GTK_MENU_SHELL(bar), item);
+}
+
+int wg_menu_item(int menu_id, const char *label, int user_data) {
+    GtkWidget *menu = get_w(menu_id);
+    if (!menu || !GTK_IS_MENU_SHELL(menu)) return 0;
+    GtkWidget *item = gtk_menu_item_new_with_label(label ? label : "");
+    int id = reg_widget(item);
+    if (!id) {
+        gtk_widget_destroy(item);
+        return 0;
+    }
+    WgMenuData *md = g_new0(WgMenuData, 1);
+    md->id = id;
+    md->user_data = user_data;
+    g_signal_connect_data(item, "activate", G_CALLBACK(on_menu_item_activate), md, free_menu_data, 0);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+    return id;
+}
+
+int wg_menu_separator(int menu_id) {
+    GtkWidget *menu = get_w(menu_id);
+    if (!menu || !GTK_IS_MENU_SHELL(menu)) return 0;
+    GtkWidget *sep = gtk_separator_menu_item_new();
+    int id = reg_widget(sep);
+    if (!id) {
+        gtk_widget_destroy(sep);
+        return 0;
+    }
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), sep);
+    return id;
+}
+
+int wg_context_menu(void) {
+    return reg_widget(gtk_menu_new());
+}
+
+void wg_context_menu_attach(int widget_id, int menu_id) {
+    GtkWidget *w = get_w(widget_id);
+    GtkWidget *menu = get_w(menu_id);
+    if (!w || !menu || !GTK_IS_MENU(menu)) return;
+    gtk_widget_add_events(w, GDK_BUTTON_PRESS_MASK);
+    g_signal_connect(w, "button-press-event", G_CALLBACK(on_context_menu), GINT_TO_POINTER(menu_id));
+}
+
+void wg_menu_popup(int menu_id, int widget_id) {
+    GtkWidget *menu = get_w(menu_id);
+    if (!menu || !GTK_IS_MENU(menu)) return;
+    GtkWidget *w = get_w(widget_id);
+    gtk_widget_show_all(menu);
+    if (w) gtk_menu_popup_at_widget(GTK_MENU(menu), w, GDK_GRAVITY_SOUTH_WEST, GDK_GRAVITY_NORTH_WEST, NULL);
+    else gtk_menu_popup_at_pointer(GTK_MENU(menu), NULL);
 }
 
 int main(void) {

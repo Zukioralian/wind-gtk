@@ -67,3 +67,31 @@ func wg_spinner() -> int = wg_spinner
 func wg_spinner_start(int.id) -> void = wg_spinner_start
 func wg_spinner_stop(int.id) -> void = wg_spinner_stop
 func wg_tooltip(int.id, str.text borrow_cstr) -> void = wg_tooltip
+
+func wg_listbox() -> int = wg_listbox
+func wg_listbox_add(int.list_id, str.text borrow_cstr) -> void = wg_listbox_add
+func wg_listbox_clear(int.list_id) -> void = wg_listbox_clear
+func wg_listbox_selected(int.list_id) -> int = wg_listbox_selected
+func wg_listbox_select(int.list_id, int.index) -> void = wg_listbox_select
+
+func wg_liststore(int.columns) -> int = wg_liststore
+func wg_liststore_add(int.store_id, str.c1 borrow_cstr, str.c2 borrow_cstr) -> void = wg_liststore_add
+func wg_liststore_clear(int.store_id) -> void = wg_liststore_clear
+func wg_treeview(int.store_id) -> int = wg_treeview
+func wg_treeview_selected(int.tree_id) -> int = wg_treeview_selected
+
+func wg_image_file(str.path borrow_cstr) -> int = wg_image_file
+func wg_image_icon(str.icon_name borrow_cstr, int.icon_size) -> int = wg_image_icon
+func wg_image_scale(int.image_id, int.max_w, int.max_h) -> void = wg_image_scale
+
+func wg_clipboard_get() -> str = wg_clipboard_get copy_cstr
+
+func wg_menubar() -> int = wg_menubar
+func wg_menu(str.title borrow_cstr) -> int = wg_menu
+func wg_menu_submenu(int.menu_id, str.title borrow_cstr) -> int = wg_menu_submenu
+func wg_menubar_add(int.menubar_id, int.menu_id) -> void = wg_menubar_add
+func wg_menu_item(int.menu_id, str.label borrow_cstr, int.user_data) -> int = wg_menu_item
+func wg_menu_separator(int.menu_id) -> int = wg_menu_separator
+func wg_context_menu() -> int = wg_context_menu
+func wg_context_menu_attach(int.widget_id, int.menu_id) -> void = wg_context_menu_attach
+func wg_menu_popup(int.menu_id, int.widget_id) -> void = wg_menu_popup
